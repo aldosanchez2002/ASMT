@@ -1571,7 +1571,7 @@ function trailerList() {
 }
 
 // A compact row: the section heading already says where it is.
-function trailerCard({ c, status, worn, todos = [], group }) {
+function trailerCard({ c, status, worn, todos = [], group, paper }) {
   const card = el('button', `trailer-row${worn.length || todos.length ? ' needs-work' : ''}`);
   card.type = 'button';
   const m = trailerMilesById[c.id];
@@ -1581,6 +1581,7 @@ function trailerCard({ c, status, worn, todos = [], group }) {
   todos.slice(0, 2).forEach((x) => info.append(el('span', 'todo-line', t('todoLine', x.text))));
   if (todos.length > 2) info.append(el('span', 'due-more', t('todoMore', todos.length - 2)));
   if (worn.length) info.append(el('span', 'trailer-worn', t('tiresWorn', worn.length, worn[0], fmt.format(status[worn[0]].miles))));
+  if (paper) info.append(...paperLines(paper));
   info.append(el('span', 'trailer-last', last ? t('lastWork', last.itemName, dateText(last.date)) : t('noHistory')));
   if ((group === 'away' || group === 'road') && c.location) info.append(el('span', 'trailer-where', c.location));
   if (group === 'quiet') info.append(el('span', 'trailer-where', t('noSignal', quietDays(c.lastReportedAt) ?? 7)));
@@ -1592,7 +1593,7 @@ function trailerCard({ c, status, worn, todos = [], group }) {
 
 // One truck in the shop view: its number, flags, the code that matters, what's due.
 // Admin's Overview shows the same card without Record work (that's the mechanics').
-function shopCard({ v, due }, { record: withRecord = true } = {}) {
+function shopCard({ v, due, paper }, { record: withRecord = true } = {}) {
   // A div, not a button, so it can hold the small Record work button.
   const card = el('div', `shop-card${due.some((r) => r.status === 'overdue') || v.faults?.stop || v.todos.length ? ' has-overdue' : ''}`);
   card.setAttribute('role', 'button');
@@ -1634,6 +1635,7 @@ function shopCard({ v, due }, { record: withRecord = true } = {}) {
     const top = v.wornTires[0];
     card.append(el('div', 'tire-worn-line', t('truckTiresWorn', v.wornTires.length, truckPositionName(top, getLang()), fmt.format(v.tires[top].miles))));
   }
+  if (paper) card.append(...paperLines(paper));
   if (!due.length && !codes.length && !v.shop && !v.wornTires.length && !v.todos.length) card.append(el('div', 'due-none', t('nothingDue')));
   const hidden = Math.max(0, codes.length - 1) + Math.max(0, due.length - 2);
   if (hidden) card.append(el('div', 'due-more', t('more', hidden)));
@@ -4289,6 +4291,25 @@ function renderAdminToday() {
     trailers: trailerRows.filter((x) => x.group === 'away'),
     paper: paper.filter((x) => x.worst !== 'expired'),
   };
+  // One card per unit: paperwork due on a truck or trailer that also needs
+  // shop work goes on its work card (in the more urgent of the two sections),
+  // not on a card of its own.
+  const paperById = new Map(paper.map((x) => [x.id, x]));
+  for (const [from, to] of [[soon, now], [now, now]]) {
+    for (const key of ['trucks', 'trailers']) {
+      for (const row of [...from[key]]) {
+        const id = key === 'trucks' ? row.v.id : row.c.id;
+        const p = paperById.get(id);
+        if (!p) continue;
+        row.paper = p;
+        paperById.delete(id);
+        now.paper = now.paper.filter((x) => x !== p);
+        soon.paper = soon.paper.filter((x) => x !== p);
+        // Expired paperwork pulls the card up to To do today.
+        if (from !== to && p.worst === 'expired') { from[key] = from[key].filter((x) => x !== row); to[key].push(row); }
+      }
+    }
+  }
   const done = doneToday();
   const count = (o) => o.trucks.length + o.trailers.length + o.paper.length;
   // Overview's badge: what needs doing today. Parts' badge: what's waiting in
@@ -4377,7 +4398,7 @@ const cpUnits = () => [
 const cpWhen = (x) => {
   if (!x.expires) return 'not on file';
   const d = x.days;
-  if (d < 0) return `expired ${niceDate(x.expires)} (${fmt.format(-d)} days ago)`;
+  if (d < 0) return `expired ${niceDate(x.expires)} (${fmt.format(-d)} day${d === -1 ? '' : 's'} ago)`;
   if (d === 0) return `expires today`;
   return `${niceDate(x.expires)} · in ${fmt.format(d)} day${d === 1 ? '' : 's'}`;
 };
@@ -4431,6 +4452,21 @@ function renderCompliance() {
   }
   if (!list.length) out.push(el('p', 'parts-empty', 'No trucks or trailers match.'));
   body.replaceChildren(...out);
+}
+
+// The paperwork that needs doing, as lines on a unit's work card (Overview).
+// A tap opens the paperwork, not the unit.
+function paperLines(x) {
+  return [['Inspection', x.inspection], ['Registration', x.registration]]
+    .filter(([, item]) => item.state === 'expired' || item.state === 'due')
+    .sort(([, a], [, b]) => (b.state === 'expired') - (a.state === 'expired'))
+    .map(([label, item]) => {
+      const l = el('span', `cp-line paper-line cp-${item.state}`);
+      l.append(el('span', 'cp-chip', item.state === 'expired' ? 'Expired' : 'Due'), el('span', null, `${label}: ${cpWhen(item)}`));
+      l.title = 'Open inspection & registration';
+      l.addEventListener('click', (e) => { e.stopPropagation(); openCompliance(x); });
+      return l;
+    });
 }
 
 function cpRow(x) {

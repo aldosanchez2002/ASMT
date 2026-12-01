@@ -1954,6 +1954,9 @@ body:not(.shop-mode) .table-wrap td a:hover, body:not(.shop-mode) .table-wrap td
 #today-view .shop-record:active { transform: translateY(1px); }
 #today-view .trailer-worn { color: var(--floor-red); font-size: 15px; }
 #today-view .trailer-row.needs-work { border-left: 10px solid var(--floor-red); }
+#today-view .shop-card .paper-line { padding: 10px 12px 0; }
+#today-view .paper-line { cursor: pointer; font-size: 15px; }
+#today-view .paper-line:hover span:last-child { text-decoration: underline; }
 #today-view .tire-worn-line { padding: 10px 12px 0; color: var(--floor-red); font-size: 15px; }
 #today-view .sig-minor { background: var(--floor-track); color: var(--floor-ink); }
 #today-view .fault-line.fault-soft { color: var(--floor-ink); font-weight: 600; }
