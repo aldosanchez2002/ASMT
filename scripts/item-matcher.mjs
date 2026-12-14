@@ -88,8 +88,10 @@ export const candidateRepairs = (items, repairs) => repairs.filter((e) => items.
  * Drops suggestions for unknown refs, repairs outside the item's window,
  * pairs admin already rejected, and more than the item has left. A
  * suggestion on a truck the item wasn't bought for (or not one of its
- * choices) can't count on its own. Sure ones (AUTO_CONFIDENCE+) count right
- * away ('auto'); the rest wait for admin ('doubt'), except for an item bought
+ * choices) can't count on its own. Guesses below MIN_CONFIDENCE are dropped.
+ * Sure ones (AUTO_CONFIDENCE+, or the truck's only work that day for an item
+ * bought for it) count right away ('auto'); the rest wait for admin
+ * ('doubt'), except for an item bought
  * in the last NEW_DAYS days: its work may not be logged yet, so an unsure
  * guess is dropped and it's asked again later.
  */
@@ -108,7 +110,9 @@ export function usesFromAnswer(answer, refs, { uses = [], names = new Map(), tod
     const offTruck = allowed && !allowed.includes(entry.vehicleId);
     let confidence = Math.max(0, Math.min(100, Math.round(Number(m.confidence) || 0)));
     if (offTruck) confidence = Math.min(confidence, 50);
-    if (confidence < AUTO_CONFIDENCE && isNew(item, today)) { left.set(item.key, left.get(item.key) + qty); continue; }
+    const obvious = !offTruck && onlyWorkThatDay(item, entry, [...refs.repairs.values()]);
+    const sure = confidence >= AUTO_CONFIDENCE || (obvious && confidence >= MIN_CONFIDENCE);
+    if (confidence < MIN_CONFIDENCE || (!sure && isNew(item, today))) { left.set(item.key, left.get(item.key) + qty); continue; }
     out.push({
       receiptId: item.receiptId,
       lineId: item.lineId,
@@ -119,14 +123,27 @@ export function usesFromAnswer(answer, refs, { uses = [], names = new Map(), tod
       assetType: entry.assetType === 'trailer' ? 'trailer' : 'truck',
       shop: false,
       by: 'ai',
-      status: confidence >= AUTO_CONFIDENCE ? 'auto' : 'doubt',
+      status: sure ? 'auto' : 'doubt',
       confidence,
-      reason: offTruck ? `${m.reason} (Bought for a different truck.)` : m.reason,
+      reason: offTruck ? `${m.reason} (Bought for a different truck.)` : obvious && confidence < AUTO_CONFIDENCE ? `${m.reason} (Bought for this truck, its only work that day.)` : m.reason,
       itemText: item.text,
       daysApart: daysBetween(item.date, entry.date),
     });
   }
   return out;
+}
+
+// A guess below this isn't saved at all: the item stays open until its work
+// is logged (then it's asked again), or the 90-day rule takes it.
+export const MIN_CONFIDENCE = 45;
+
+// The obvious case, which admin has always confirmed: the item was bought for
+// this truck, and the AI's pick is that truck's only work within a day of the
+// purchase. It counts without asking, whatever confidence the AI gave.
+export function onlyWorkThatDay(item, entry, repairs) {
+  if (!item.vehicleId || item.vehicleId !== entry.vehicleId) return false;
+  const near = (e) => e.vehicleId === item.vehicleId && e.date && inWindow(item, e) && Math.abs(daysBetween(item.date, e.date)) <= 1;
+  return near(entry) && repairs.filter(near).length === 1;
 }
 
 const isNew = (item, today) => Boolean(today && item.date && daysBetween(item.date, today) < NEW_DAYS);

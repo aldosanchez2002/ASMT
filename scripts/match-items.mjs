@@ -17,9 +17,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
 import { commit, getDoc, listDocs, mergeWrite, queryDocs, setWrite } from './firestore-rest.mjs';
-import { memoryText } from './ai-memory.mjs';
+import { guessHistory, memoryText } from './ai-memory.mjs';
 import { MATCH_PROMPT, MATCH_SCHEMA, candidateRepairs, matchContext, matchSignature, usesFromAnswer } from './item-matcher.mjs';
-import { AGE_DAYS, agedUses, openItems, receiptItems, ruleUses, tireUses, workEntries } from '../web/items.js';
+import { AGE_DAYS, AUTO_CONFIDENCE, agedUses, openItems, receiptItems, ruleUses, tireUses, workEntries } from '../web/items.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const daysAgo = (n) => new Date(Date.now() - n * DAY_MS);
@@ -145,7 +145,10 @@ async function main() {
     return;
   }
 
-  const memory = memoryText('match', await getDoc('meta/aiMemory'), corrections, parts);
+  const memory = [
+    memoryText('match', await getDoc('meta/aiMemory'), corrections, parts),
+    guessHistory(uses, Object.fromEntries(log.map((e) => [e.id, e])), { auto: AUTO_CONFIDENCE }),
+  ].filter(Boolean).join('\n\n');
   const { text, refs } = matchContext(open, repairs, { names, uses, allItems, memory });
   const answer = await askClaude(new Anthropic(), text);
   const found = usesFromAnswer(answer, refs, { uses, names, today });
