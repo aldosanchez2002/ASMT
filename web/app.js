@@ -567,7 +567,8 @@ const ROLES = ['mechanic', 'inventory', 'admin'];
 const ROLE_HOME = { mechanic: '/', inventory: '/receipts', admin: '/admin' };
 const ROLE_LOCKS = {
   inventory: { password: 'antonio', key: 'aslog.inventory' },
-  admin: { password: 'Covington', key: 'aslog.admin' },
+  // Admin also opens with the buyer's password, typed on the admin page.
+  admin: { password: 'Covington', also: ['antonio'], key: 'aslog.admin' },
 };
 // The office's own password for aslog.dev/analytics; it opens that page only.
 // The buyer's password opens it too (their Analytics ↗ tab).
@@ -5825,7 +5826,7 @@ $('admin-lock').addEventListener('submit', (e) => {
   const typed = $('admin-pass').value.trim().toLowerCase();
   // On the Analytics page the office's and the buyer's passwords work as well as admin's.
   const locks = [ROLE_LOCKS[lockRole], ...(ANALYTICS_PAGE && lockRole === 'admin' ? [ANALYTICS_LOCK, ROLE_LOCKS.inventory] : [])].filter(Boolean);
-  const lock = locks.find((l) => typed === l.password.toLowerCase());
+  const lock = locks.find((l) => [l.password, ...(l.also ?? [])].some((p) => typed === p.toLowerCase()));
   if (!lock) {
     $('admin-pass-error').hidden = false;
     $('admin-pass').select();

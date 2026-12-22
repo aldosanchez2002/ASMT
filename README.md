@@ -193,7 +193,7 @@ Each person has their own address. It's the same app (`web/index.html`); the dep
 |---|---|---|
 | `aslog.dev` | Mechanic (EN/ES): the work list first, then every other truck folded ("All other trucks", "Out of service"), with a search box (truck number or end of VIN) | none |
 | `aslog.dev/receipts` or `aslog.dev/parts` | Inventory: receipts, to buy (EN/ES), and **Analytics ↗** (opens the Analytics page) | `antonio` (or admin's) |
-| `aslog.dev/admin` | Admin tabs: **Overview** (home), **Fleet** (trucks, trailers, inspections), **Parts** (receipts, with what to review), **Records** (service log), **Setup** (settings, schedules, parts & kits), and **Analytics ↗**, which opens the Analytics page; links to the other pages in the header | `Covington` |
+| `aslog.dev/admin` | Admin tabs: **Overview** (home), **Fleet** (trucks, trailers, inspections), **Parts** (receipts, with what to review), **Records** (service log), **Setup** (settings, schedules, parts & kits), and **Analytics ↗**, which opens the Analytics page; links to the other pages in the header | `Covington` or `antonio` |
 | `aslog.dev/analytics` | Analytics, in a softer look: the office's page, and admin's and the buyer's too (`/admin#analytics` forwards here) | `andrea`, `antonio` or admin's |
 
 Old links (`aslog.dev/#inventory`, `aslog.dev/#trucks`) forward to the new addresses. The passwords only keep each person on their own page: anyone can read them in the code.
